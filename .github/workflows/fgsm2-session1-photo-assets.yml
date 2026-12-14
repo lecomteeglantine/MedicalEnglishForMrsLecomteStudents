@@ -49,4 +49,5 @@ jobs:
           git add fgsm2-session1/build-your-dream-hospital/assets/photos/
           if git diff --cached --quiet; then exit 0; fi
           git commit -m 'FGSM2: integrate eight licensed facility photographs and credits'
+          git pull --rebase origin main
           git push origin HEAD:main
