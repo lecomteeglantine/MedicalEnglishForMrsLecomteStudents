@@ -1,0 +1,52 @@
+name: FGSM2 Session 1 photo assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fgsm2-session1-photo-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install image decoder
+        run: python -m pip install Pillow
+      - name: Download and validate licensed photographs
+        run: |
+          python - <<'PY'
+          import pathlib, urllib.request, urllib.parse, hashlib, time, io, html
+          from PIL import Image, ImageOps
+          root=pathlib.Path("fgsm2-session1/build-your-dream-hospital/assets/photos")
+          root.mkdir(parents=True,exist_ok=True)
+          entries=[["cinema.jpg","Cinema seating Cinema 1 - 105 seats.jpg","Iantroberts","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0/"],["animal-therapy.jpg","Therapy dogs visit USAF Hospital Langley 140214-F-TM985-003.jpg","Senior Airman Brittany Paerschke-O’Brien / US Air Force","Public domain","https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force"],["restaurant.jpg","Hospital cafeteria.jpg","PCHS-NJROTC","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/"],["relatives-accommodation.jpg","Twin room in a German youth hostel with single beds and wardrobe A.jpg","Profpcde","CC0 1.0","https://creativecommons.org/publicdomain/zero/1.0/"],["rehabilitation-pool.jpg","Hidroterapia2026.jpg","Santiagostucchi","CC BY 4.0","https://creativecommons.org/licenses/by/4.0/"],["library.jpg","Biblioteca d’usuaris Hospital La Fe 02.jpg","Bgasco","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0/"],["sensory-room.jpg","Multi-sensory room1 (8098058816).jpg","Rob Swystun","CC BY 2.0","https://creativecommons.org/licenses/by/2.0/"],["multilingual-navigation.jpg","Bilingual signs on St. James's Hospital campus (2024).jpg","Darren J. Prior","CC BY 4.0","https://creativecommons.org/licenses/by/4.0/"]]
+          headers={"User-Agent":"FGSM2EducationalPhotoAssets/1.0 (https://github.com/lecomteeglantine/MedicalEnglishForMrsLecomteStudents)"}
+          credits=[]
+          for local,title,author,license,license_url in entries:
+              name=title.replace(" ","_")
+              digest=hashlib.md5(name.encode("utf-8")).hexdigest()
+              url="https://upload.wikimedia.org/wikipedia/commons/"+digest[0]+"/"+digest[:2]+"/"+urllib.parse.quote(name)
+              source="https://commons.wikimedia.org/wiki/File:"+urllib.parse.quote(name)
+              with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=45) as response:
+                  data=response.read(25000000)
+              with Image.open(io.BytesIO(data)) as original:
+                  im=ImageOps.exif_transpose(original).convert("RGB")
+                  im.thumbnail((1200,900))
+                  im.save(root/local,"JPEG",quality=88,optimize=True)
+              credits.append(f'<li>{html.escape(local)}: <a href="{html.escape(source)}">{html.escape(title)}</a>, {html.escape(author)} — <a href="{html.escape(license_url)}">{html.escape(license)}</a>. Resized for web. Illustrative example.</li>')
+              time.sleep(1)
+          (root/"credits.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Photo credits</title><h1>Photo credits — Build your dream hospital</h1><p>Photographs illustrate possible facilities. Some depict comparable non-hospital spaces.</p><ul>'+''.join(credits)+'</ul></html>',encoding="utf-8")
+          for local,*_ in entries:
+              with Image.open(root/local) as im: im.verify()
+          
+          PY
+      - name: Commit only FGSM2 photo assets
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add fgsm2-session1/build-your-dream-hospital/assets/photos/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'FGSM2: integrate eight licensed facility photographs and credits'
+          git push origin HEAD:main
